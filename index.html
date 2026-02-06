@@ -1,0 +1,156 @@
+<script>
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+
+  let balance = 5000;
+  let usedCodes = new Set();
+
+  const multipliers = [8, 4, 2, 0.7, 0.3];
+  const colors = ["#ff4d4d", "#ff8c00", "#ffd54f", "#4fc3f7", "#9575cd"];
+
+  const pegs = [];
+  const rows = 8;
+  const pegSpacing = 65;
+
+  const GRAVITY = 0.4;
+
+  function updateBalance() {
+    if (isNaN(balance)) balance = 0;
+    document.getElementById("balance").textContent = Math.floor(balance);
+  }
+
+  function createPegs() {
+    pegs.length = 0;
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col <= row; col++) {
+        pegs.push({
+          x: canvas.width / 2 - row * pegSpacing / 2 + col * pegSpacing,
+          y: 90 + row * 55,
+          r: 6
+        });
+      }
+    }
+  }
+
+  function drawBoard() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // pegs
+    ctx.fillStyle = "#c7c7ff";
+    pegs.forEach(p => {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // slots
+    const slotWidth = canvas.width / multipliers.length;
+    multipliers.forEach((m, i) => {
+      ctx.fillStyle = colors[i];
+      ctx.globalAlpha = 0.25;
+      ctx.fillRect(i * slotWidth, canvas.height - 80, slotWidth, 80);
+      ctx.globalAlpha = 1;
+
+      ctx.fillStyle = colors[i];
+      ctx.font = "16px Arial";
+      ctx.textAlign = "center";
+      ctx.fillText(
+        m + "x",
+        i * slotWidth + slotWidth / 2,
+        canvas.height - 30
+      );
+    });
+  }
+
+  function dropBall() {
+    let bet = Number(document.getElementById("bet").value);
+
+    if (!Number.isFinite(bet) || bet <= 0) return;
+    if (bet > balance) return;
+
+    balance -= bet;
+    updateBalance();
+
+    let ball = {
+      x: canvas.width / 2,
+      y: 30,
+      vx: (Math.random() - 0.5) * 1.2,
+      vy: 0,
+      r: 8
+    };
+
+    const interval = setInterval(() => {
+      ball.vy += GRAVITY;
+      ball.x += ball.vx;
+      ball.y += ball.vy;
+
+      // walls
+      if (ball.x < ball.r) {
+        ball.x = ball.r;
+        ball.vx *= -0.6;
+      }
+      if (ball.x > canvas.width - ball.r) {
+        ball.x = canvas.width - ball.r;
+        ball.vx *= -0.6;
+      }
+
+      // peg collisions
+      pegs.forEach(p => {
+        const dx = ball.x - p.x;
+        const dy = ball.y - p.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+
+        if (dist < ball.r + p.r) {
+          const angle = Math.atan2(dy, dx);
+          ball.vx = Math.cos(angle) * 2;
+          ball.vy = Math.abs(Math.sin(angle) * 2);
+          ball.y = p.y + Math.sin(angle) * (ball.r + p.r);
+        }
+      });
+
+      drawBoard();
+
+      // draw ball
+      ctx.fillStyle = "#fff176";
+      ctx.beginPath();
+      ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+      ctx.fill();
+
+      // landed
+      if (ball.y >= canvas.height - 90) {
+        clearInterval(interval);
+
+        const slotWidth = canvas.width / multipliers.length;
+        let slot = Math.floor(ball.x / slotWidth);
+        slot = Math.max(0, Math.min(slot, multipliers.length - 1));
+
+        const win = bet * multipliers[slot];
+        balance += win;
+        updateBalance();
+      }
+    }, 16);
+  }
+
+  function redeemCode() {
+    const code = document.getElementById("code").value.trim();
+    const status = document.getElementById("codeStatus");
+
+    if (usedCodes.has(code)) {
+      status.textContent = "Code already used.";
+      return;
+    }
+
+    if (code === "Tung") {
+      balance += 2000;
+      usedCodes.add(code);
+      updateBalance();
+      status.textContent = "+2000 chips added!";
+    } else {
+      status.textContent = "Invalid code.";
+    }
+  }
+
+  createPegs();
+  drawBoard();
+  updateBalance();
+</script>
